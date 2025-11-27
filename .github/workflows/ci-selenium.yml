@@ -1,0 +1,33 @@
+name: CI (Selenium)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ui-tests:
+    runs-on: ubuntu-latest
+    services:
+      selenium:
+        image: selenium/standalone-chrome:latest
+        ports:
+          - 4444:4444
+        options: >-
+          --health-cmd "curl -sS http://localhost:4444/status || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v3
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Wait for Selenium
+        run: timeout 30 bash -c 'until curl -s http://localhost:4444/status; do sleep 1; done'
+
+      - name: Run UI tests
+        env:
+          SELENIUM_REMOTE_URL: http://localhost:4444
+        run: dotnet test --configuration Release --no-build --logger:"console;verbosity=normal"
